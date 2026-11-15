@@ -1,0 +1,38 @@
+===== RESUMEN STEP-05: VALIDACIÓN CONTRA LÍNEAS FOCALIZADAS DE BODEGA =====
+1. Conciliación de los 10 archivos focalizados exportados de MicroSIP:
+                                     archivo  items_extraidos  ctrl_items  pares_cliente_art  unidades_suma  ctrl_unidades  venta_suma  ctrl_venta
+                       ACCESORIOS CC(1).xlsx               85          85               1029     5494.55000     5494.55000   891514.72   891514.72
+               ARTICULOS SUBLIMACION(1).xlsx              209         209               1426    40554.10000    40554.10000  1438638.84  1438638.84
+                        EQUIPO SISER(1).xlsx                2           2                 11       24.00000       24.00000   275492.28   275492.28
+                            IMPRIMAX(1).xlsx               92          92                796     7882.18313     7882.18313   868029.17   868029.17
+                           LONAS IMP(1).xlsx               81          81               1011   125852.12658   125852.12658  7913365.19  7913365.19
+                            PLANCHAS(1).xlsx               32          32                 68      125.00000      125.00000   457861.91   457861.91
+                               SIGNX(1).xlsx               32          32                352     4680.62810     4680.62810   496303.77   496303.77
+                          SILHOUETTE(1).xlsx                6           6                 22       46.00000       46.00000   405881.70   405881.70
+VENTAS 2026 TRANSFER ENERO- JUNIO 26(1).xlsx                7           7                111      275.00000      275.00000   335291.31   335291.31
+  VENTAS 2026 TRANSFER JULIO-SEPT 26(1).xlsx                7           7                 57       91.00000       91.00000   109509.43   109509.43
+
+2. Validación sobre Artículos con Existencia > 0 en 2026 (N = 2,711):
+  A) Artículos en las 9 Familias Auditadas con stock > 0 : 549
+     - Clasificados como Rezagados (rezagado = 1)        : 503 / 549 (91.62% Recall/Concordancia)
+     - Clasificados como Rotación Activa (rezagado = 0)  : 46 / 549 (8.38%)
+  B) Artículos explícitos en los 10 reportes con stock>0 : 453
+     - Clasificados como Rezagados (rezagado = 1)        : 408 / 453 (90.07% Recall/Concordancia)
+
+3. Matriz de Coincidencias (Familias Auditadas vs Resto del Catálogo con Stock > 0):
+  [Familia Auditada = 1, Rezagado = 1] : 503 (91.62% de las familias auditadas)
+  [Familia Auditada = 1, Rezagado = 0] : 46 (8.38% de las familias auditadas)
+  [Otras Líneas     = 0, Rezagado = 1] : 1,893 (87.56% del resto del catálogo)
+  [Otras Líneas     = 0, Rezagado = 0] : 269 (12.44% del resto del catálogo)
+
+4. Desglose por Familia Auditada (Artículos con Stock > 0 en 2026):
+                       familia_bodega  stock_items  rezagados  activos  sin_venta_1a  inactivo_1b  sobrestock_2  unidades_2026  concordancia_pct
+ARTICULOS PARA SUBLIMACION Y TRANSFER          226        212       14            38          168             6       20891.60             93.81
+                       GRUPO IMPRIMAX          110        109        1            59           46             4        4379.31             99.09
+                        ACCESORIOS CC           94         87        7            37           46             4         432.90             92.55
+                    LONAS IMPORTACION           37         27       10             3           16             8        5067.20             72.97
+                             PLANCHAS           37         37        0            16           21             0          63.00            100.00
+                          VINIL SIGNX           31         21       10             4            7            10        1049.53             67.74
+                             TRANSFER            7          3        4             0            1             2         235.00             42.86
+                           SILHOUETTE            5          5        0             3            2             0           6.00            100.00
+                         EQUIPO SISER            2          2        0             0            1             1          12.00            100.00

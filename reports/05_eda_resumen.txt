@@ -1,0 +1,20 @@
+===== RESUMEN STEP-06: ANÁLISIS EXPLORATORIO DE DATOS (EDA) =====
+1. Evolución Anual de Ventas Facturadas (2021 - Oct 2026):
+ anio  facturas  lineas  clientes     unidades  importe_neto
+ 2021      4300    7705       449 199028.17466   11605982.91
+ 2022      5277    9871       532 238496.74208   11715961.06
+ 2023      4872    8901       518 335900.48950   12222453.20
+ 2024      4194    7147       441 214192.91265   12025119.68
+ 2025      4576    7710       485 110687.50274   11467593.48
+ 2026      3542    6344       438  74773.84142    9341112.26
+
+2. Concentración de Clientes (excluyendo VENTA PUBLICO):
+  Clientes identificados con nombre/razón social : 1,360
+  Ingreso total clientes identificados           : $59,222,497.13 MXN (86.61% del total)
+  Ingreso VENTA PUBLICO (mostrador en facturas)  : $9,155,725.46 MXN (13.39% del total)
+  Top 10% de clientes (136 clientes) concentra : 81.62% del ingreso B2B
+
+3. Figuras generadas (300 DPI):
+  - /home/titorvc/Downloads/Formato_Estadias___TSU/Formato_Estadias___TSU/Figures/eda_sales_trend.png
+  - /home/titorvc/Downloads/Formato_Estadias___TSU/Formato_Estadias___TSU/Figures/eda_slow_moving_pareto.png
+  - /home/titorvc/Downloads/Formato_Estadias___TSU/Formato_Estadias___TSU/Figures/eda_warehouse_validation.png

@@ -1,0 +1,37 @@
+===== RESUMEN STEP-08: ENTRENAMIENTO Y VALIDACIÓN TEMPORAL RANDOM FOREST =====
+Muestras de Entrenamiento (<= 2026-04-12) : 5,402 pares (positivos=497, 9.20%)
+Muestras de Prueba Out-of-Time (<= Jul 11): 5,613 pares (positivos=496, 8.84%)
+RF Train ROC-AUC: 0.9597 | RF Test ROC-AUC: 0.8818 (Brecha controlada = 0.0779)
+RF Train PR-AUC : 0.7040 | RF Test PR-AUC : 0.4982
+
+1. Comparativa de Modelos en el Conjunto de Prueba Temporal (Out-of-Time Test Set):
+                            model  roc_auc           roc_ci   pr_auc            pr_ci  p_at_50  p_at_100  p_at_200  p_at_500   f1_bal  prec_bal  rec_bal
+    1. Heuristic Recency Baseline 0.840190 [0.8213, 0.8552] 0.353026 [0.3164, 0.3958]     0.46      0.53     0.500     0.396 0.416944  0.354520 0.506048
+2. Logistic Regression (Balanced) 0.880020 [0.8646, 0.8941] 0.502152 [0.4573, 0.5488]     0.80      0.76     0.685     0.486 0.398072  0.261558 0.832661
+      3. Random Forest (Balanced) 0.881761 [0.8658, 0.8949] 0.498184 [0.4552, 0.5438]     0.80      0.74     0.660     0.486 0.471556  0.357217 0.693548
+
+2. Matriz de Confusión Out-of-Time (Umbral Balanceado = 0.50):
+                            model  tp   fp   tn  fn
+    1. Heuristic Recency Baseline 251  457 4660 245
+2. Logistic Regression (Balanced) 413 1166 3951  83
+      3. Random Forest (Balanced) 344  619 4498 152
+
+3. Evaluación por Subpoblación (Slice Analysis: Familias Auditadas vs Otras Líneas):
+                                slice  pairs  positives  base_rate_pct  roc_auc   pr_auc  p_at_50  p_at_100
+Warehouse-Audited Families (26 lines)    759         44       5.797101 0.887444 0.475252     0.42      0.30
+       Other Catalog Lines (56 lines)   4854        452       9.311908 0.880625 0.502491     0.80      0.73
+
+4. Top 12 Variables Más Importantes (Random Forest):
+                  feature                              label  importance
+ dias_ultima_compra_linea      Days Since Last Line Purchase    0.164190
+       compras_linea_365d         Line Purchases (Last 365d)    0.111939
+    recencia_cliente_dias          Client Global Recency (d)    0.088075
+       compras_linea_180d         Line Purchases (Last 180d)    0.072569
+frecuencia_linea_facturas           Historical Line Invoices    0.064593
+        monto_cliente_90d            Client Spend (Last 90d)    0.057648
+ciclo_promedio_linea_dias Avg. Line Inter-Purchase Cycle (d)    0.049126
+    facturas_cliente_180d        Client Invoices (Last 180d)    0.044983
+        monto_linea_total       Client Cumulative Line Spend    0.032646
+        compras_linea_90d          Line Purchases (Last 90d)    0.032399
+     facturas_cliente_90d         Client Invoices (Last 90d)    0.032317
+      monto_cliente_total      Client Cumulative Total Spend    0.030018

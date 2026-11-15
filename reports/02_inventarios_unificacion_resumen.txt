@@ -1,0 +1,18 @@
+===== RESUMEN STEP-03: UNIFICACIÓN DE INVENTARIOS (2021-2026) =====
+ anio  raw_non_empty_rows  lines_count  items_extracted  ctrl_items    units_sum   ctrl_units  neg_items  ctrl_neg
+ 2021                2472           93             2186        2186 253621.79851 253621.79851          4         4
+ 2022                2593           94             2305        2305 326885.44151 326885.44151          3         3
+ 2023                2886          113             2536        2536 314027.61145 314027.61145          6         6
+ 2024                3061          116             2703        2703 369136.67288 369136.67288          4         4
+ 2025                3044          115             2691        2691 327692.81190 327692.81190          4         4
+ 2026                3065          115             2714        2714 327375.85140 327375.85140          3         3
+
+Total registros unificados (formato largo) : 15,135
+Claves de artículo únicas en catálogo      : 3,050
+Líneas de producto únicas en catálogo      : 116
+Artículos con existencia > 0 en 2026       : 2,711
+Artículos con existencia < 0 en 2026       : 3
+
+===== CRUCE CON DIARIO DE VENTAS (ventas_limpias.csv) =====
+Líneas de venta vinculadas a catálogo      : 47,143 / 47,678 (98.88%)
+Artículos únicos de venta vinculados       : 1,674 / 1,774 (94.36%)

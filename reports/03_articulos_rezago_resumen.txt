@@ -1,0 +1,43 @@
+===== RESUMEN STEP-04: TABLA DE ARTÍCULOS Y REGLA DE REZAGO =====
+Fecha de corte (T_max)                       : 2026-10-09
+Ventana histórica de observación             : 2,104 días (69.13 meses)
+Total artículos en catálogo maestro          : 3,050
+Artículos con existencia actual > 0 (2026)   : 2,711
+Artículos sin existencia en 2026 (<= 0)      : 339
+Mediana de cobertura (con ventas, stock>0)   : 56.21 meses
+Percentil 75 de cobertura (Q75, stock>0)     : 229.33 meses
+
+--- Conteo por Condición de Rezago (sobre 2,711 artículos con stock > 0) ---
+Cumplen Condición 1 (dias_sin_venta >= 90)   : 2,225 (82.07%)
+  * 1a. Sin venta en facturas (2021-2026)    : 1,293
+  * 1b. Con ventas previas e inactivo >=90d  : 932
+Cumplen Condición 2 (dias>=30 y cob>=6m/Q75) : 2,300 (84.84%)
+  * Exclusivos Condición 2 (30<=dias<90)     : 171
+TOTAL ARTÍCULOS REZAGADOS (rezagado == 1)    : 2,396 / 2,711 (88.38%)
+TOTAL ARTÍCULOS ROTACIÓN ACTIVA (rezagado=0) : 315 / 2,711 (11.62%)
+
+--- Desglose por Categoría Mutuamente Excluyente ---
+      categoria_rezago  articulos  unidades_stock_2026  unidades_vendidas_hist  importe_historico_mxn
+ 0_Sin_Existencia_2026        339             -3.00000             98083.65343            12710092.48
+1a_Sin_Venta_Historica       1293         166569.95875                 0.00000                   0.00
+   1b_Inactivo_90d_Mas        932          92726.59815            363590.70246            13198324.74
+   2_Sobrestock_30_89d        171          15329.50900             35338.85740             3962340.89
+     3_Rotacion_Activa        315          52752.78550            654698.90976            36113443.58
+
+--- Top 15 Líneas con Mayor Número de Artículos Rezagados ---
+                                linea  articulos_rezagados  unidades_rezagadas
+                             ALUMINIO                  321            6023.000
+                    HERRAJES HERRALUM                  263           19323.500
+ARTICULOS PARA SUBLIMACION Y TRANSFER                  212           19354.600
+                     VINILES TEXTILES                  143            1676.850
+                        ACCESORIOS CC                   87             412.900
+                   VINIL TEXTIL SISER                   85            2158.629
+                          CUTERS OLFA                   60             560.000
+                   VINIL OPACO MACTAC                   59            3307.350
+                                PIJAS                   51          103411.000
+                          VINIL PRIME                   47           12739.854
+                       VINIL EXTRUIDO                   46            1004.970
+                  VINIL REFLEJANTE 3M                   45            1332.590
+                           SILVER MAX                   39            2770.660
+                          VINIL SABIC                   38            3247.590
+                             PLANCHAS                   37              63.000

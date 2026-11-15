@@ -1,0 +1,35 @@
+===== RESUMEN STEP-07: INGENIERÍA DE CARACTERÍSTICAS (RFM Y AFINIDAD CLIENTE-LÍNEA) =====
+Total clientes identificados anonimizados (C-0001..C-1360) : 1,360
+Total variables predictoras (features X)                         : 21
+Valores nulos en matriz de características                       : 0
+
+--- Partición Temporal Estricta (Cero Fuga de Datos / Zero Data Leakage) ---
+1. TRAIN (Corte: 2026-04-12 -> Target: 2026-04-13 a 2026-07-11):
+   - Pares (cliente, línea) : 5,402
+   - Clientes únicos        : 1,267
+   - Líneas únicas          : 82
+   - Clase positiva (y=1)   : 497 (9.20%)
+
+2. TEST  (Corte: 2026-07-11 -> Target: 2026-07-12 a 2026-10-09):
+   - Pares (cliente, línea) : 5,613
+   - Clientes únicos        : 1,305
+   - Líneas únicas          : 82
+   - Clase positiva (y=1)   : 496 (8.84%)
+
+3. PROD  (Corte: 2026-10-09 -> Horizonte futuro 90 días):
+   - Pares (cliente, línea) : 5,823
+   - Clientes únicos        : 1,352
+   - Líneas únicas          : 83
+
+--- Top 10 Clientes B2B Anonimizados por Monto Histórico (clientes_rfm.csv) ---
+cliente_id primera_compra ultima_compra  recencia_dias  frecuencia_facturas  ticket_promedio  lineas_compradas  articulos_distintos  unidades_totales  monto_neto_total
+    C-0001     2021-01-05    2026-10-01              8                  759      4526.015296                35                  274       22953.10795        3435245.61
+    C-0002     2021-01-04    2026-10-09              0                  762      4423.151811                45                  287       85867.63000        3370441.68
+    C-0003     2021-02-24    2026-09-23             16                   50     37811.889400                10                   29       11243.80000        1890594.47
+    C-0004     2021-01-13    2026-10-07              2                  479      3875.394426                 5                   13        2228.00000        1856313.93
+    C-0005     2021-01-07    2026-10-06              3                  491      3496.463707                38                  233       27228.26000        1716763.68
+    C-0006     2021-01-08    2026-10-09              0                  210      6849.848905                12                   79       19381.23000        1438468.27
+    C-0007     2021-01-27    2026-10-02              7                  289      4676.104187                41                  155       10936.50000        1351394.11
+    C-0008     2021-03-24    2026-09-02             37                   97     13691.155670                21                   47        2222.24000        1328042.10
+    C-0009     2023-08-10    2026-10-08              1                  178      6862.009663                12                   75        6875.69000        1221437.72
+    C-0010     2021-01-19    2026-10-05              4                  283      3808.953534                40                  132       14572.93000        1077933.85
