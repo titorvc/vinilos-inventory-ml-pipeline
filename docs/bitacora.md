@@ -13,3 +13,5 @@
 | STEP-08 | 2026-10-29 | `content/chapter3.tex`, `content/chapter4.tex`, `refs.bib`, `Figures/rf_validation_curves.png` | Entrenamiento y validación temporal out-of-time del modelo Random Forest (`src/07_modelo_random_forest.py`, `rf_model.joblib`, `ROC-AUC = 0.8818`, `PR-AUC = 0.4982`, `P@50 = 80.0%`, `F1 = 0.4716`), comparativa con Regresión Logística y Heurística de Recencia, y análisis por subpoblaciones (familias auditadas vs resto del catálogo). |
 
 
+| STEP-09 | 2026-11-20 | `src/08_scoring_ranking.py`, `data/processed/ranking_cliente_articulo.csv`, `data/processed/top_oportunidades_rezago.csv` | Cruce de predicciones `prod` con 2,396 artículos rezagados activos (191,902 pares), cálculo de `score_prioridad` (75% `prob_compra_90d` + 25% urgencia de rezago) y generación de Top-5 por cliente (6,358 filas, 1,348 clientes) y Top-300 global. |
+| STEP-10 | 2026-11-20 | `src/09_llm_scripts.py`, `data/processed/guiones_whatsapp.csv` | Generación de 50 guiones comerciales de WhatsApp (1 por cliente prioritario) con soporte para Gemini API (`gemini-2.5-flash`) y fallback contextual determinista cuando no hay conectividad o clave API. |
