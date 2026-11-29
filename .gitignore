@@ -25,3 +25,4 @@ reports/01_ventas_limpieza_resumen.txt
 .vscode/
 .idea/
 .env
+deploy_cloud/
