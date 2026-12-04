@@ -1325,9 +1325,10 @@ def main() -> None:
 
         st.divider()
         with st.expander("Opciones para presentación"):
+            default_anon = str(st.query_params.get("privacy", "")).lower() in {"1", "true", "yes"}
             anonymize = st.toggle(
                 "Ocultar nombres de clientes",
-                value=False,
+                value=default_anon,
                 help="Cambia los nombres reales por claves C-0001..C-1360 para reportes o capturas.",
             )
 
