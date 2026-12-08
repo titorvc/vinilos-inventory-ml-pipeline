@@ -25,11 +25,9 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-EDITORIAL_CSS = """
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
+EDITORIAL_CSS = """<style>
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
 :root {
     --bg: #F8F9FB;
     --surface: #FFFFFF;
