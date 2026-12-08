@@ -4,7 +4,9 @@ Vinilos Vidrio y Aluminio SA de CV.
 """
 
 import hmac
+import html
 import os
+import re
 import urllib.parse
 from pathlib import Path
 import numpy as np
@@ -188,6 +190,10 @@ section[data-testid="stSidebar"] .stMarkdown h3 {
     padding: 1.35rem 1.45rem 1.15rem 1.45rem;
     box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
     margin-bottom: 0.55rem;
+    min-height: 205px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -301,14 +307,14 @@ section[data-testid="stSidebar"] .stMarkdown h3 {
 
 .kpi-value {
     font-family: 'Instrument Serif', Georgia, serif;
-    font-size: 2.75rem;
+    font-size: clamp(2.05rem, 2.4vw, 2.75rem);
     font-weight: 400;
     color: var(--text-primary);
-    line-height: 1.02;
+    line-height: 1.05;
 }
 
 .kpi-value-compact {
-    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     font-size: 1.3rem;
     font-weight: 700;
     color: var(--text-primary);
@@ -321,7 +327,8 @@ section[data-testid="stSidebar"] .stMarkdown h3 {
     margin-top: 0.45rem;
 }
 
-/* Pestanas grandes y claras */
+/* Pestanas grandes y claras (compatible Streamlit 1.50-1.67+) */
+.stTabs [role="tablist"],
 .stTabs [data-baseweb="tab-list"] {
     gap: 1.8rem;
     background: transparent;
@@ -330,6 +337,8 @@ section[data-testid="stSidebar"] .stMarkdown h3 {
     margin-bottom: 1.65rem;
 }
 
+.stTabs [data-testid="stTab"],
+.stTabs [role="tab"],
 .stTabs [data-baseweb="tab"] {
     background: transparent;
     border: none;
@@ -341,6 +350,8 @@ section[data-testid="stSidebar"] .stMarkdown h3 {
     font-weight: 500;
 }
 
+.stTabs [data-testid="stTab"]:hover,
+.stTabs [role="tab"]:hover,
 .stTabs [data-baseweb="tab"]:hover {
     color: var(--brand);
 }
@@ -352,13 +363,16 @@ section[data-testid="stSidebar"] .stMarkdown h3 {
     font-weight: 700;
 }
 
-.stTabs [data-baseweb="tab-highlight"] {
-    display: none;
+.stTabs [data-baseweb="tab-highlight"],
+.stTabs [data-testid="stTabBorder"] {
+    display: none !important;
 }
 
 /* Botones amigables */
-.stButton > button[kind="primary"],
-.stFormSubmitButton > button[kind="primary"] {
+.stButton button[kind="primary"],
+.stFormSubmitButton button[kind="primary"],
+.stFormSubmitButton button[kind="primaryFormSubmit"],
+.stFormSubmitButton button[data-testid="stBaseButton-primaryFormSubmit"] {
     background-color: var(--brand);
     color: #FFFFFF;
     border: 1px solid var(--brand);
@@ -369,14 +383,16 @@ section[data-testid="stSidebar"] .stMarkdown h3 {
     min-height: 46px;
 }
 
-.stButton > button[kind="primary"]:hover,
-.stFormSubmitButton > button[kind="primary"]:hover {
+.stButton button[kind="primary"]:hover,
+.stFormSubmitButton button[kind="primary"]:hover,
+.stFormSubmitButton button[kind="primaryFormSubmit"]:hover,
+.stFormSubmitButton button[data-testid="stBaseButton-primaryFormSubmit"]:hover {
     background-color: var(--brand-hover);
     border-color: var(--brand-hover);
     color: #FFFFFF;
 }
 
-.stDownloadButton > button {
+.stDownloadButton button {
     border-radius: 12px !important;
     border: 1px solid var(--border-strong) !important;
     background-color: var(--surface) !important;
@@ -386,14 +402,14 @@ section[data-testid="stSidebar"] .stMarkdown h3 {
     min-height: 46px !important;
 }
 
-.stDownloadButton > button:hover {
+.stDownloadButton button:hover {
     border-color: var(--brand) !important;
     color: var(--brand) !important;
     background-color: var(--brand-soft) !important;
 }
 
 /* Boton de WhatsApp en verde claro y reconocible */
-.stLinkButton > a {
+.stLinkButton a {
     border-radius: 12px !important;
     border: 1px solid var(--wa-green) !important;
     background-color: var(--wa-green) !important;
@@ -404,7 +420,7 @@ section[data-testid="stSidebar"] .stMarkdown h3 {
     box-shadow: 0 2px 6px rgba(22, 163, 74, 0.18) !important;
 }
 
-.stLinkButton > a:hover {
+.stLinkButton a:hover {
     border-color: var(--wa-green-hover) !important;
     background-color: var(--wa-green-hover) !important;
     color: #FFFFFF !important;
@@ -454,7 +470,6 @@ def load_datasets() -> dict[str, pd.DataFrame]:
     """Carga los archivos procesados del sistema."""
     files = {
         "articulos": DATA_DIR / "articulos.csv",
-        "clientes_rfm": DATA_DIR / "clientes_rfm.csv",
         "ranking": DATA_DIR / "ranking_cliente_articulo.csv",
         "top_oportunidades": DATA_DIR / "top_oportunidades_rezago.csv",
         "guiones": DATA_DIR / "guiones_whatsapp.csv",
@@ -483,9 +498,23 @@ def get_secret(key: str) -> str:
 
     env_file = BASE_DIR / ".env"
     if env_file.exists():
-        for line in env_file.read_text(encoding="utf-8").splitlines():
-            if line.strip().startswith(f"{key}="):
-                return line.split("=", 1)[1].strip().strip('"').strip("'")
+        for raw_line in env_file.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if line.startswith("export "):
+                line = line[len("export "):].strip()
+            if "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            if k.strip() != key:
+                continue
+            val = v.strip()
+            if len(val) >= 2 and val[0] == val[-1] and val[0] in {"'", '"'}:
+                val = val[1:-1]
+            else:
+                val = val.split(" #", 1)[0].strip()
+            return val
     return ""
 
 
@@ -497,23 +526,28 @@ def apply_privacy(df: pd.DataFrame, anonymize: bool) -> pd.DataFrame:
     if "cliente" in out.columns and "cliente_id" in out.columns:
         out["cliente"] = out["cliente_id"]
     if "guion_whatsapp" in out.columns and "cliente_id" in out.columns and "cliente" in df.columns:
-        out["guion_whatsapp"] = [
-            str(msg).replace(str(real_name), str(cid))
-            for msg, real_name, cid in zip(
-                out["guion_whatsapp"], df["cliente"], df["cliente_id"]
-            )
-        ]
+        masked_msgs = []
+        for msg, real_name, cid in zip(out["guion_whatsapp"], df["cliente"], df["cliente_id"]):
+            msg_str = str(msg)
+            rn_str = str(real_name).strip()
+            cid_str = str(cid)
+            if rn_str:
+                msg_str = re.sub(re.escape(rn_str), lambda _: cid_str, msg_str, flags=re.IGNORECASE)
+            masked_msgs.append(msg_str)
+        out["guion_whatsapp"] = masked_msgs
     return out
 
 
 def render_kpi(label: str, value: str, sub: str = "", compact: bool = False) -> None:
     val_class = "kpi-value-compact" if compact else "kpi-value"
-    sub_html = f'<div class="kpi-sub">{sub}</div>' if sub else ""
+    label_esc = html.escape(str(label))
+    value_esc = html.escape(str(value))
+    sub_html = f'<div class="kpi-sub">{html.escape(str(sub))}</div>' if sub else ""
     st.markdown(
         f"""
         <div class="kpi-card">
-            <div class="kpi-label">{label}</div>
-            <div class="{val_class}">{value}</div>
+            <div class="kpi-label">{label_esc}</div>
+            <div class="{val_class}">{value_esc}</div>
             {sub_html}
         </div>
         """,
@@ -577,14 +611,28 @@ def format_tiempo_sin_venta(dias: float) -> str:
     return f"{d} días sin venta"
 
 
+def format_stock(val: float, u_med: str = "") -> str:
+    """Formatea existencias evitando redondear fracciones positivas (<0.5) a 0."""
+    if pd.isna(val):
+        num_txt = "0"
+    else:
+        fval = float(val)
+        if 0 < abs(fval) < 1 or (abs(fval) < 10 and not fval.is_integer()):
+            num_txt = f"{fval:,.2f}".rstrip("0").rstrip(".")
+        else:
+            num_txt = f"{fval:,.0f}"
+    unit = "" if pd.isna(u_med) else str(u_med).strip()
+    return f"{num_txt} {unit}".strip()
+
+
 def build_quick_whatsapp_msg(row: pd.Series) -> str:
     """Construye un mensaje cordial listo para enviar por WhatsApp."""
-    stock = int(round(float(row["existencia_actual"])))
+    stock_txt = format_stock(row["existencia_actual"], row["u_med"])
     return (
         f"Hola {row['cliente']}, te saludamos de Vinilos Vidrio y Aluminio. "
         f"Como sueles trabajar la línea {row['linea']}, te compartimos que tenemos "
         f"disponibilidad inmediata de {row['articulo']} (clave {row['clave_articulo']}, "
-        f"{stock} {row['u_med']} en bodega). ¿Te gustaría que te enviemos cotización o apartemos tu pedido?"
+        f"{stock_txt} en bodega). ¿Te gustaría que te enviemos cotización o apartemos tu pedido?"
     )
 
 
@@ -685,10 +733,10 @@ def render_tab_vender_hoy(rank_filt: pd.DataFrame, top_filt: pd.DataFrame) -> No
     if busqueda.strip() and not df_src.empty:
         q = busqueda.strip().lower()
         df_src = df_src[
-            df_src["cliente"].astype(str).str.lower().str.contains(q, na=False)
-            | df_src["linea"].astype(str).str.lower().str.contains(q, na=False)
-            | df_src["articulo"].astype(str).str.lower().str.contains(q, na=False)
-            | df_src["clave_articulo"].astype(str).str.lower().str.contains(q, na=False)
+            df_src["cliente"].astype(str).str.lower().str.contains(q, na=False, regex=False)
+            | df_src["linea"].astype(str).str.lower().str.contains(q, na=False, regex=False)
+            | df_src["articulo"].astype(str).str.lower().str.contains(q, na=False, regex=False)
+            | df_src["clave_articulo"].astype(str).str.lower().str.contains(q, na=False, regex=False)
         ]
 
     if df_src.empty:
@@ -717,7 +765,7 @@ def render_tab_vender_hoy(rank_filt: pd.DataFrame, top_filt: pd.DataFrame) -> No
         else:
             badge_cls, badge_txt = "badge-low", f"Probabilidad media ({prob:.0%})"
 
-        stock_txt = f"{float(row['existencia_actual']):,.0f} {row['u_med']}"
+        stock_txt = format_stock(row["existencia_actual"], row["u_med"])
         tiempo_txt = format_tiempo_sin_venta(row["dias_sin_venta"])
         wa_msg = build_quick_whatsapp_msg(row)
         wa_url = f"https://wa.me/?text={urllib.parse.quote(wa_msg)}"
@@ -728,18 +776,18 @@ def render_tab_vender_hoy(rank_filt: pd.DataFrame, top_filt: pd.DataFrame) -> No
                 <div class="client-card">
                     <div class="client-card-top">
                         <div>
-                            <div class="client-name">{row['cliente']}</div>
-                            <div class="client-line">Línea habitual: {row['linea']}</div>
+                            <div class="client-name">{html.escape(str(row['cliente']))}</div>
+                            <div class="client-line">Línea habitual: {html.escape(str(row['linea']))}</div>
                         </div>
-                        <span class="badge {badge_cls}">{badge_txt}</span>
+                        <span class="badge {badge_cls}">{html.escape(badge_txt)}</span>
                     </div>
                     <div class="product-box">
                         <div class="product-label">Producto sugerido para ofrecer</div>
-                        <div class="product-name">{row['articulo']}</div>
+                        <div class="product-name">{html.escape(str(row['articulo']))}</div>
                         <div class="product-meta">
-                            <span><strong>Clave:</strong> {row['clave_articulo']}</span>
-                            <span><strong>En bodega:</strong> {stock_txt}</span>
-                            <span><strong>Estado:</strong> {tiempo_txt}</span>
+                            <span><strong>Clave:</strong> {html.escape(str(row['clave_articulo']))}</span>
+                            <span><strong>En bodega:</strong> {html.escape(stock_txt)}</span>
+                            <span><strong>Estado:</strong> {html.escape(tiempo_txt)}</span>
                         </div>
                     </div>
                 </div>
@@ -839,14 +887,14 @@ def render_tab_vender_hoy(rank_filt: pd.DataFrame, top_filt: pd.DataFrame) -> No
 # ---------------------------------------------------------------------------
 # Pestana 2: Personalizar mensajes de WhatsApp
 # ---------------------------------------------------------------------------
-def render_tab_whatsapp(guiones_filt: pd.DataFrame) -> None:
+def render_tab_whatsapp(guiones_filt: pd.DataFrame, anonymize: bool = False) -> None:
     render_section_header(
         "Personalizar mensajes de WhatsApp",
         "Elige un cliente para revisar, editar y enviar el mensaje sugerido por WhatsApp.",
     )
 
     if guiones_filt.empty:
-        st.info("No hay mensajes disponibles para las líneas seleccionadas.")
+        st.info("No hay mensajes disponibles para los filtros seleccionados.")
         return
 
     opciones = [
@@ -860,7 +908,8 @@ def render_tab_whatsapp(guiones_filt: pd.DataFrame) -> None:
     )
 
     row = guiones_filt.iloc[idx_sel]
-    state_key = f"msg_live_{row['cliente_id']}_{row['clave_articulo']}"
+    privacy_tag = "anon" if anonymize else "real"
+    state_key = f"msg_live_{privacy_tag}_{row['cliente_id']}_{row['clave_articulo']}"
     if state_key not in st.session_state:
         st.session_state[state_key] = str(row["guion_whatsapp"])
 
@@ -870,7 +919,7 @@ def render_tab_whatsapp(guiones_filt: pd.DataFrame) -> None:
     with c2:
         render_kpi(
             "Disponible en bodega",
-            f"{float(row['existencia_actual']):,.0f} {row['u_med']}",
+            format_stock(row["existencia_actual"], row["u_med"]),
             f"Clave: {row['clave_articulo']}",
         )
     with c3:
@@ -883,7 +932,7 @@ def render_tab_whatsapp(guiones_filt: pd.DataFrame) -> None:
     st.markdown(
         f"""
         <div class="info-strip">
-            <strong>Producto a ofrecer:</strong> {row['articulo']} (Clave {row['clave_articulo']})
+            <strong>Producto a ofrecer:</strong> {html.escape(str(row['articulo']))} (Clave {html.escape(str(row['clave_articulo']))})
         </div>
         """,
         unsafe_allow_html=True,
@@ -973,40 +1022,43 @@ def render_tab_inventario(art_filt: pd.DataFrame, validacion_bodega: pd.DataFram
     with k3:
         render_kpi("Valor estimado detenido", f"${valor_total / 1e6:,.2f}M", "MXN en productos con precio histórico")
     with k4:
-        render_kpi("Coincidencia con bodega", f"{conc_pct:.1f}%", f"{tot_match} de {tot_bodega} artículos revisados")
+        render_kpi("Coincidencia con bodega", f"{conc_pct:.1f}%", f"{tot_match} de {tot_bodega} revisados (auditoría global)")
 
     col_l, col_r = st.columns([1.0, 1.35], gap="medium")
     with col_l:
         st.markdown("#### Composición del stock actual")
-        cat_df = (
-            activos.groupby("categoria_rezago", as_index=False)
-            .agg(skus=("clave_articulo", "count"), unidades=("existencia_actual", "sum"))
-            .sort_values("skus", ascending=False)
-        )
-        cat_df["estado"] = cat_df["categoria_rezago"].map(format_estado_inventario)
-        palette = ["#1D4ED8", "#D97706", "#059669", "#64748B"]
-        fig_cat = px.pie(
-            cat_df,
-            names="estado",
-            values="skus",
-            hole=0.58,
-            color_discrete_sequence=palette,
-            hover_data={"unidades": ":,.0f"},
-        )
-        fig_cat.update_traces(
-            textposition="inside",
-            textinfo="percent",
-            textfont=dict(color="#FFFFFF", size=13),
-            marker=dict(line=dict(color="#FFFFFF", width=2.5)),
-        )
-        fig_cat = style_plotly(fig_cat, height=430)
-        fig_cat.update_layout(
-            legend=dict(orientation="h", yanchor="top", y=-0.06, xanchor="center", x=0.5)
-        )
-        st.plotly_chart(fig_cat, width="stretch")
+        if activos.empty:
+            st.info("No hay artículos con existencia física en esta selección.")
+        else:
+            cat_df = (
+                activos.groupby("categoria_rezago", as_index=False)
+                .agg(skus=("clave_articulo", "count"), unidades=("existencia_actual", "sum"))
+                .sort_values("skus", ascending=False)
+            )
+            cat_df["estado"] = cat_df["categoria_rezago"].map(format_estado_inventario)
+            palette = ["#1D4ED8", "#D97706", "#059669", "#64748B"]
+            fig_cat = px.pie(
+                cat_df,
+                names="estado",
+                values="skus",
+                hole=0.58,
+                color_discrete_sequence=palette,
+                hover_data={"unidades": ":,.0f"},
+            )
+            fig_cat.update_traces(
+                textposition="inside",
+                textinfo="percent",
+                textfont=dict(color="#FFFFFF", size=13),
+                marker=dict(line=dict(color="#FFFFFF", width=2.5)),
+            )
+            fig_cat = style_plotly(fig_cat, height=430)
+            fig_cat.update_layout(
+                legend=dict(orientation="h", yanchor="top", y=-0.06, xanchor="center", x=0.5)
+            )
+            st.plotly_chart(fig_cat, width="stretch")
 
     with col_r:
-        hl, hr = st.columns([1.15, 1.0])
+        hl, hr = st.columns([1.0, 1.15])
         with hl:
             st.markdown("#### 15 líneas con más inventario lento")
         with hr:
@@ -1057,8 +1109,8 @@ def render_tab_inventario(art_filt: pd.DataFrame, validacion_bodega: pd.DataFram
     if query.strip():
         q = query.strip().lower()
         t_df = t_df[
-            t_df["clave_articulo"].astype(str).str.lower().str.contains(q, na=False)
-            | t_df["articulo"].astype(str).str.lower().str.contains(q, na=False)
+            t_df["clave_articulo"].astype(str).str.lower().str.contains(q, na=False, regex=False)
+            | t_df["articulo"].astype(str).str.lower().str.contains(q, na=False, regex=False)
         ]
 
     t_df["estado"] = t_df["categoria_rezago"].map(format_estado_inventario)
@@ -1259,6 +1311,10 @@ def main() -> None:
     top_filt = top_view.copy()
     guiones_filt = guiones_view.copy()
 
+    if not guiones_filt.empty and "categoria_rezago" not in guiones_filt.columns and not articulos.empty:
+        cat_map = articulos.drop_duplicates("clave_articulo").set_index("clave_articulo")["categoria_rezago"]
+        guiones_filt["categoria_rezago"] = guiones_filt["clave_articulo"].map(cat_map)
+
     if lineas_sel:
         art_filt = art_filt[art_filt["linea"].isin(lineas_sel)]
         rank_filt = rank_filt[rank_filt["linea"].isin(lineas_sel)]
@@ -1268,10 +1324,14 @@ def main() -> None:
         art_filt = art_filt[art_filt["categoria_rezago"].isin(categorias_sel)]
         rank_filt = rank_filt[rank_filt["categoria_rezago"].isin(categorias_sel)]
         top_filt = top_filt[top_filt["categoria_rezago"].isin(categorias_sel)]
+        if "categoria_rezago" in guiones_filt.columns:
+            guiones_filt = guiones_filt[guiones_filt["categoria_rezago"].isin(categorias_sel)]
     if not rank_filt.empty:
         rank_filt = rank_filt[rank_filt["prob_compra_90d"] >= min_prob]
     if not top_filt.empty:
         top_filt = top_filt[top_filt["prob_compra_90d"] >= min_prob]
+    if not guiones_filt.empty and "prob_compra_90d" in guiones_filt.columns:
+        guiones_filt = guiones_filt[guiones_filt["prob_compra_90d"] >= min_prob]
 
     # Encabezado editorial principal
     st.markdown(
@@ -1297,7 +1357,7 @@ def main() -> None:
     with tab1:
         render_tab_vender_hoy(rank_filt, top_filt)
     with tab2:
-        render_tab_whatsapp(guiones_filt)
+        render_tab_whatsapp(guiones_filt, anonymize=anonymize)
     with tab3:
         render_tab_inventario(art_filt, datasets["validacion_bodega"])
     with tab4:
