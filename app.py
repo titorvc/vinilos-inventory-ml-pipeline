@@ -3,8 +3,10 @@ Dashboard Operativo de Ventas e Inventario Lento.
 Vinilos Vidrio y Aluminio SA de CV.
 """
 
+from datetime import datetime
 import hmac
 import html
+import math
 import os
 import re
 import urllib.parse
@@ -775,58 +777,168 @@ def render_tab_vender_hoy(rank_filt: pd.DataFrame, top_filt: pd.DataFrame) -> No
         return
 
     # Tarjetas de clientes listos para contactar (1 mejor oportunidad por cliente unico)
-    render_section_header(
-        "Clientes recomendados para contactar hoy",
-        "Cada tarjeta te muestra la mejor recomendación de producto lento para ese cliente, lista para enviarse por WhatsApp.",
-    )
-
-    cards_df = (
+    all_clients_df = (
         df_src.sort_values(["score_prioridad", "prob_compra_90d"], ascending=[False, False])
         .drop_duplicates(subset=["cliente_id"])
-        .head(int(max_cards))
     )
 
-    cols = st.columns(2, gap="medium")
-    for idx, (_, row) in enumerate(cards_df.iterrows()):
-        prob = float(row["prob_compra_90d"])
-        if prob >= 0.75:
-            badge_cls, badge_txt = "badge-high", f"Muy probable ({prob:.0%})"
-        elif prob >= 0.50:
-            badge_cls, badge_txt = "badge-mid", f"Buena oportunidad ({prob:.0%})"
+    if "contactados_map" not in st.session_state:
+        st.session_state["contactados_map"] = {}
+    contactados_map: dict[str, dict] = st.session_state["contactados_map"]
+
+    is_contacted = all_clients_df["cliente_id"].astype(str).isin(contactados_map.keys())
+    pendientes_df = all_clients_df[~is_contacted]
+    contactados_df = all_clients_df[is_contacted]
+
+    render_section_header(
+        "Clientes recomendados para contactar hoy",
+        "Recorre todas las tarjetas disponibles o marca cada cliente como contactado para que aparezcan nuevas recomendaciones al instante.",
+    )
+
+    n_pend = len(pendientes_df)
+    n_cont = len(contactados_df)
+    bandeja = st.radio(
+        "Bandeja de seguimiento",
+        options=["pendientes", "contactados"],
+        format_func=lambda k: (
+            f"Pendientes por contactar ({n_pend:,})"
+            if k == "pendientes"
+            else f"Contactados hoy ({n_cont:,})"
+        ),
+        horizontal=True,
+        label_visibility="collapsed",
+        key="bandeja_ventas",
+    )
+
+    active_df = pendientes_df if bandeja == "pendientes" else contactados_df
+    page_size = int(max_cards)
+    page_key = f"cards_page_{bandeja}"
+
+    if active_df.empty:
+        if bandeja == "pendientes":
+            st.success(
+                "¡Excelente! Ya marcaste como contactados a todos los clientes de esta vista. "
+                "Puedes revisar tu historial en «Contactados hoy» o ampliar los filtros."
+            )
         else:
-            badge_cls, badge_txt = "badge-low", f"Probabilidad media ({prob:.0%})"
+            st.info(
+                "Todavía no has marcado clientes como contactados en esta sesión. "
+                "Presiona «✓ Marcar contactado» en cualquier tarjeta para llevar tu seguimiento y ver nuevas recomendaciones."
+            )
+    else:
+        total_items = len(active_df)
+        total_pages = max(1, math.ceil(total_items / page_size))
+        cur_page = max(1, min(int(st.session_state.get(page_key, 1)), total_pages))
+        st.session_state[page_key] = cur_page
 
-        stock_txt = format_stock(row["existencia_actual"], row["u_med"])
-        tiempo_txt = format_tiempo_sin_venta(row["dias_sin_venta"])
-        wa_msg = build_quick_whatsapp_msg(row)
-        wa_url = f"https://wa.me/?text={urllib.parse.quote(wa_msg)}"
+        start_idx = (cur_page - 1) * page_size
+        end_idx = min(start_idx + page_size, total_items)
+        cards_df = active_df.iloc[start_idx:end_idx]
 
-        with cols[idx % 2]:
+        # Controles de paginacion para recorrer todas las tarjetas sin sobrecargar la pagina
+        p_prev, p_info, p_next = st.columns([0.85, 2.3, 0.85], gap="small")
+        with p_prev:
+            if st.button(
+                "← Anterior",
+                key=f"prev_{bandeja}",
+                disabled=(cur_page <= 1),
+                width="stretch",
+            ):
+                st.session_state[page_key] = cur_page - 1
+                st.rerun()
+        with p_info:
             st.markdown(
-                f"""
-                <div class="client-card">
-                    <div class="client-card-top">
-                        <div>
-                            <div class="client-name">{html.escape(str(row['cliente']))}</div>
-                            <div class="client-line">Línea habitual: {html.escape(str(row['linea']))}</div>
-                        </div>
-                        <span class="badge {badge_cls}">{html.escape(badge_txt)}</span>
-                    </div>
-                    <div class="product-box">
-                        <div class="product-label">Producto sugerido para ofrecer</div>
-                        <div class="product-name">{html.escape(str(row['articulo']))}</div>
-                        <div class="product-meta">
-                            <span><strong>Clave:</strong> {html.escape(str(row['clave_articulo']))}</span>
-                            <span><strong>En bodega:</strong> {html.escape(stock_txt)}</span>
-                            <span><strong>Estado:</strong> {html.escape(tiempo_txt)}</span>
-                        </div>
-                    </div>
-                </div>
-                """,
+                f"<div style='text-align:center; padding-top:0.55rem; color:#475569; font-size:0.92rem;'>"
+                f"Mostrando <strong>{start_idx + 1}–{end_idx}</strong> de <strong>{total_items:,}</strong> clientes "
+                f"· Página <strong>{cur_page}</strong> de <strong>{total_pages}</strong>"
+                f"</div>",
                 unsafe_allow_html=True,
             )
-            st.link_button("Enviar mensaje por WhatsApp", wa_url, width="stretch")
-            st.markdown("<div style='height: 0.6rem;'></div>", unsafe_allow_html=True)
+        with p_next:
+            if st.button(
+                "Siguiente →",
+                key=f"next_{bandeja}",
+                disabled=(cur_page >= total_pages),
+                width="stretch",
+            ):
+                st.session_state[page_key] = cur_page + 1
+                st.rerun()
+
+        cols = st.columns(2, gap="medium")
+        for idx, (_, row) in enumerate(cards_df.iterrows()):
+            cid = str(row["cliente_id"])
+            prob = float(row["prob_compra_90d"])
+            if bandeja == "contactados":
+                hora_txt = contactados_map.get(cid, {}).get("hora", "")
+                badge_cls = "badge-high"
+                badge_txt = f"Contactado · {hora_txt}" if hora_txt else "Contactado"
+            elif prob >= 0.75:
+                badge_cls, badge_txt = "badge-high", f"Muy probable ({prob:.0%})"
+            elif prob >= 0.50:
+                badge_cls, badge_txt = "badge-mid", f"Buena oportunidad ({prob:.0%})"
+            else:
+                badge_cls, badge_txt = "badge-low", f"Probabilidad media ({prob:.0%})"
+
+            stock_txt = format_stock(row["existencia_actual"], row["u_med"])
+            tiempo_txt = format_tiempo_sin_venta(row["dias_sin_venta"])
+            wa_msg = build_quick_whatsapp_msg(row)
+            wa_url = f"https://wa.me/?text={urllib.parse.quote(wa_msg)}"
+
+            with cols[idx % 2]:
+                st.markdown(
+                    f"""
+                    <div class="client-card">
+                        <div class="client-card-top">
+                            <div>
+                                <div class="client-name">{html.escape(str(row['cliente']))}</div>
+                                <div class="client-line">Línea habitual: {html.escape(str(row['linea']))}</div>
+                            </div>
+                            <span class="badge {badge_cls}">{html.escape(badge_txt)}</span>
+                        </div>
+                        <div class="product-box">
+                            <div class="product-label">Producto sugerido para ofrecer</div>
+                            <div class="product-name">{html.escape(str(row['articulo']))}</div>
+                            <div class="product-meta">
+                                <span><strong>Clave:</strong> {html.escape(str(row['clave_articulo']))}</span>
+                                <span><strong>En bodega:</strong> {html.escape(stock_txt)}</span>
+                                <span><strong>Estado:</strong> {html.escape(tiempo_txt)}</span>
+                            </div>
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+                act_wa, act_mark = st.columns([1.3, 1.0], gap="small")
+                with act_wa:
+                    st.link_button("Enviar por WhatsApp", wa_url, width="stretch")
+                with act_mark:
+                    if bandeja == "pendientes":
+                        if st.button("✓ Marcar contactado", key=f"mark_{cid}", width="stretch"):
+                            st.session_state["contactados_map"][cid] = {
+                                "hora": datetime.now().strftime("%H:%M"),
+                                "clave_articulo": str(row["clave_articulo"]),
+                            }
+                            st.rerun()
+                    else:
+                        if st.button("↩ Devolver a pendientes", key=f"unmark_{cid}", width="stretch"):
+                            st.session_state["contactados_map"].pop(cid, None)
+                            st.rerun()
+                st.markdown("<div style='height: 0.6rem;'></div>", unsafe_allow_html=True)
+
+        if bandeja == "contactados" and not contactados_df.empty:
+            exp_cont = contactados_df[
+                ["cliente", "linea", "clave_articulo", "articulo", "existencia_actual", "u_med", "prob_compra_90d"]
+            ].copy()
+            exp_cont["hora_contacto"] = contactados_df["cliente_id"].astype(str).map(
+                lambda c: contactados_map.get(c, {}).get("hora", "")
+            )
+            exp_cont["prob_compra_90d"] = (exp_cont["prob_compra_90d"] * 100).round(1)
+            st.download_button(
+                label=f"Descargar seguimiento de contactados ({n_cont:,}) (CSV)",
+                data=df_to_csv_bytes(exp_cont),
+                file_name="contactados_hoy_vinilos.csv",
+                mime="text/csv",
+            )
 
     st.divider()
 
