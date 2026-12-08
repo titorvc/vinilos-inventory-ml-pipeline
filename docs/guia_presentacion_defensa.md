@@ -37,9 +37,8 @@
    - Filtrar por una línea de producto en el sidebar y mostrar cómo se actualiza el ranking y la gráfica de probabilidad vs. urgencia.
    - Mencionar el botón de descarga CSV para seguimiento en Excel.
 3. **Pestaña 2 — `Personalizar WhatsApp` (50 s):**
-   - Seleccionar un cliente anonimizado (`C-XXXX`), mostrar el mensaje sugerido y cambiar el tono (*Cordial* / *Entrega inmediata* / *Precio especial*) haciendo clic en **Cambiar redacción**.
-   - Explicar que usa Gemini API si hay clave configurada, o la plantilla contextual determinista sin fallar nunca.
-   - Señalar el botón verde de envío directo (`wa.me`).
+   - Seleccionar un cliente anonimizado (`C-XXXX`), mostrar el mensaje sugerido listo para revisar o editar libremente.
+   - Señalar el botón de copiar y el botón verde de envío directo (`wa.me`).
 4. **Pestaña 3 — `Inventario en bodega` (30 s):**
    - Mostrar las tarjetas KPI globales, el gráfico de dona (88.38% rezagado vs. 11.62% activo) y el Top-15 de líneas.
 5. **Pestaña 4 — `Respaldo del sistema` (30 s):**

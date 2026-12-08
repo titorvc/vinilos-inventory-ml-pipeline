@@ -4,11 +4,8 @@ Vinilos Vidrio y Aluminio SA de CV.
 """
 
 import hmac
-import json
 import os
-import urllib.error
 import urllib.parse
-import urllib.request
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -631,67 +628,6 @@ def require_authentication() -> bool:
     return False
 
 
-def generate_live_script(row: pd.Series, tono: str, api_key: str) -> tuple[str, str]:
-    """Genera un mensaje de WhatsApp personalizado con Gemini API o plantilla interna."""
-    stock = int(round(float(row["existencia_actual"])))
-    tono_inst = {
-        "Cordial": "tono cordial, profesional y directo",
-        "Entrega inmediata": "enfatizando entrega inmediata y existencias disponibles hoy en bodega",
-        "Precio especial": "mencionando condiciones preferenciales por volumen o liquidación de lote",
-    }.get(tono, "tono cordial y directo")
-
-    if api_key.strip():
-        prompt = (
-            "Eres asesor comercial de Vinilos Vidrio y Aluminio SA de CV. "
-            f"Redacta un mensaje breve de WhatsApp (máximo 4 líneas, {tono_inst}, sin emojis) "
-            "para ofrecer un producto con disponibilidad inmediata en bodega:\n"
-            f"- Cliente: {row['cliente']}\n"
-            f"- Línea habitual: {row['linea']}\n"
-            f"- Producto: {row['articulo']} (Clave: {row['clave_articulo']})\n"
-            f"- Disponible en bodega: {stock} {row['u_med']}\n"
-            "Incluye un cierre claro preguntando si desea cotización o apartar pedido."
-        )
-        url = (
-            "https://generativelanguage.googleapis.com/v1beta/models/"
-            f"gemini-2.5-flash:generateContent?key={api_key.strip()}"
-        )
-        payload = {
-            "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"temperature": 0.65, "maxOutputTokens": 240},
-        }
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=20) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
-            return text, "Redacción con IA"
-        except (urllib.error.URLError, KeyError, TimeoutError, ValueError):
-            pass
-
-    if tono == "Entrega inmediata":
-        msg = (
-            f"Hola {row['cliente']}, te saludamos de Vinilos Vidrio y Aluminio. "
-            f"Sabemos que trabajas la línea {row['linea']} y tenemos entrega inmediata de "
-            f"{row['articulo']} (clave {row['clave_articulo']}, {stock} {row['u_med']} disponibles hoy en bodega). "
-            "¿Te gustaría que te apartemos material antes de que se agote?"
-        )
-    elif tono == "Precio especial":
-        msg = (
-            f"Hola {row['cliente']}, te escribimos de Vinilos Vidrio y Aluminio. "
-            f"Para tu línea habitual {row['linea']} tenemos condiciones preferenciales en "
-            f"{row['articulo']} (clave {row['clave_articulo']}, {stock} {row['u_med']} en bodega). "
-            "¿Te compartimos cotización especial para tu próximo pedido?"
-        )
-    else:
-        msg = build_quick_whatsapp_msg(row)
-    return msg, "Plantilla comercial"
-
-
 # ---------------------------------------------------------------------------
 # Pestana 1: A quien vender hoy (flujo directo en tarjetas + tabla completa)
 # ---------------------------------------------------------------------------
@@ -906,14 +842,12 @@ def render_tab_vender_hoy(rank_filt: pd.DataFrame, top_filt: pd.DataFrame) -> No
 def render_tab_whatsapp(guiones_filt: pd.DataFrame) -> None:
     render_section_header(
         "Personalizar mensajes de WhatsApp",
-        "Si quieres ajustar el tono o editar el texto antes de enviarlo, elige aquí el cliente y personaliza el mensaje.",
+        "Elige un cliente para revisar, editar y enviar el mensaje sugerido por WhatsApp.",
     )
 
     if guiones_filt.empty:
         st.info("No hay mensajes disponibles para las líneas seleccionadas.")
         return
-
-    env_key = get_secret("GEMINI_API_KEY")
 
     opciones = [
         f"{r['cliente']}  —  {r['linea']} ({float(r['prob_compra_90d']):.0%})"
@@ -954,31 +888,6 @@ def render_tab_whatsapp(guiones_filt: pd.DataFrame) -> None:
         """,
         unsafe_allow_html=True,
     )
-
-    col_tono, col_btn = st.columns([1.4, 0.8], gap="medium")
-    with col_tono:
-        tono_sel = st.radio(
-            "Elige el tono del mensaje",
-            options=["Cordial", "Entrega inmediata", "Precio especial"],
-            horizontal=True,
-        )
-    with col_btn:
-        st.markdown("<div style='height: 1.65rem;'></div>", unsafe_allow_html=True)
-        regen_clicked = st.button("Cambiar redacción", width="stretch", type="primary")
-
-    with st.expander("Configuración opcional de redacción con IA"):
-        user_api_key = st.text_input(
-            "Clave API de Gemini (opcional)",
-            value=env_key,
-            type="password",
-            placeholder="Si se deja vacía se usa la redacción comercial integrada",
-        )
-
-    if regen_clicked:
-        with st.spinner("Actualizando redacción..."):
-            nuevo_msg, _ = generate_live_script(row, tono_sel, user_api_key)
-            st.session_state[state_key] = nuevo_msg
-            st.rerun()
 
     col_edit, col_send = st.columns([1.45, 1.0], gap="medium")
     with col_edit:
