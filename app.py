@@ -26,9 +26,10 @@ st.set_page_config(
 )
 
 EDITORIAL_CSS = """
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
-
 :root {
     --bg: #F8F9FB;
     --surface: #FFFFFF;
@@ -49,7 +50,7 @@ EDITORIAL_CSS = """
     --amber-txt: #B45309;
 }
 
-html, body, [class*="css"] {
+html, body, .stApp {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     font-size: 16px;
     color: var(--text-primary);
@@ -194,12 +195,11 @@ section[data-testid="stSidebar"] .stMarkdown h3 {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    transition: border-color 0.15s ease;
 }
 
 .client-card:hover {
     border-color: var(--border-strong);
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.07);
 }
 
 .client-card-top {
@@ -480,6 +480,39 @@ def load_datasets() -> dict[str, pd.DataFrame]:
     for key, path in files.items():
         data[key] = pd.read_csv(path) if path.exists() else pd.DataFrame()
     return data
+
+
+@st.cache_data(show_spinner=False)
+def get_sidebar_options(articulos: pd.DataFrame) -> tuple[list[str], dict[str, str]]:
+    """Precalcula listas ordenadas de filtros del sidebar una sola vez."""
+    if articulos.empty:
+        return [], {}
+    lineas = sorted(articulos["linea"].dropna().unique().tolist())
+    cats_raw = sorted(
+        articulos.loc[articulos["rezagado"] == 1, "categoria_rezago"].dropna().unique().tolist()
+    )
+    return lineas, {format_estado_inventario(c): c for c in cats_raw}
+
+
+@st.cache_data(show_spinner=False)
+def get_cat_map(articulos: pd.DataFrame) -> dict[str, str]:
+    """Mapeo cacheado clave_articulo -> categoria_rezago."""
+    if articulos.empty:
+        return {}
+    return (
+        articulos.drop_duplicates("clave_articulo")
+        .set_index("clave_articulo")["categoria_rezago"]
+        .to_dict()
+    )
+
+
+@st.cache_data(show_spinner=False)
+def df_to_csv_bytes(df: pd.DataFrame) -> bytes:
+    """Serializa DataFrames a CSV UTF-8 con cache para no recalcular en cada rerun."""
+    return df.to_csv(index=False).encode("utf-8")
+
+
+PLOTLY_CONFIG = {"displayModeBar": False, "responsive": True}
 
 
 def get_secret(key: str) -> str:
@@ -830,7 +863,7 @@ def render_tab_vender_hoy(rank_filt: pd.DataFrame, top_filt: pd.DataFrame) -> No
         export_df["prob_compra_90d"] = (export_df["prob_compra_90d"] * 100).round(1)
         st.download_button(
             label="Descargar lista (CSV)",
-            data=export_df.to_csv(index=False).encode("utf-8"),
+            data=df_to_csv_bytes(export_df),
             file_name="oportunidades_ventas_vinilos.csv",
             mime="text/csv",
             width="stretch",
@@ -961,9 +994,11 @@ def render_tab_whatsapp(guiones_filt: pd.DataFrame, anonymize: bool = False) -> 
     with hdr2:
         st.download_button(
             label="Descargar mensajes (CSV)",
-            data=guiones_filt[
-                ["cliente", "linea", "clave_articulo", "articulo", "existencia_actual", "u_med", "guion_whatsapp"]
-            ].to_csv(index=False).encode("utf-8"),
+            data=df_to_csv_bytes(
+                guiones_filt[
+                    ["cliente", "linea", "clave_articulo", "articulo", "existencia_actual", "u_med", "guion_whatsapp"]
+                ]
+            ),
             file_name="mensajes_whatsapp_vinilos.csv",
             mime="text/csv",
             width="stretch",
@@ -1055,7 +1090,7 @@ def render_tab_inventario(art_filt: pd.DataFrame, validacion_bodega: pd.DataFram
             fig_cat.update_layout(
                 legend=dict(orientation="h", yanchor="top", y=-0.06, xanchor="center", x=0.5)
             )
-            st.plotly_chart(fig_cat, width="stretch")
+            st.plotly_chart(fig_cat, width="stretch", config=PLOTLY_CONFIG)
 
     with col_r:
         hl, hr = st.columns([1.0, 1.15])
@@ -1097,7 +1132,7 @@ def render_tab_inventario(art_filt: pd.DataFrame, validacion_bodega: pd.DataFram
                 labels={m_col: m_label, "linea": ""},
             )
             fig_lines.update_traces(marker_line_width=0)
-            st.plotly_chart(style_plotly(fig_lines, height=430), width="stretch")
+            st.plotly_chart(style_plotly(fig_lines, height=430), width="stretch", config=PLOTLY_CONFIG)
 
     st.markdown("#### Buscador de inventario lento")
     query = st.text_input(
@@ -1199,7 +1234,7 @@ def render_tab_respaldo(importances: pd.DataFrame, validacion_bodega: pd.DataFra
             labels={"concordancia_pct": "Coincidencia (%)", "familia_bodega": ""},
         )
         fig_bod.update_layout(coloraxis_showscale=False)
-        st.plotly_chart(style_plotly(fig_bod, height=420), width="stretch")
+        st.plotly_chart(style_plotly(fig_bod, height=420), width="stretch", config=PLOTLY_CONFIG)
 
     with st.expander("Detalle técnico del modelo predictivo (Random Forest)"):
         t1, t2, t3 = st.columns(3)
@@ -1222,7 +1257,7 @@ def render_tab_respaldo(importances: pd.DataFrame, validacion_bodega: pd.DataFra
                 color_discrete_sequence=["#1D4ED8"],
                 labels={"importance": "Peso relativo", lbl_col: ""},
             )
-            st.plotly_chart(style_plotly(fig_imp, height=420), width="stretch")
+            st.plotly_chart(style_plotly(fig_imp, height=420), width="stretch", config=PLOTLY_CONFIG)
 
         curves_path = FIGURES_DIR / "rf_validation_curves.png"
         if curves_path.exists():
@@ -1262,7 +1297,7 @@ def main() -> None:
             "Ver todos": 0.0,
         }[nivel_seguridad]
 
-        lineas_disponibles = sorted(articulos["linea"].dropna().unique().tolist()) if not articulos.empty else []
+        lineas_disponibles, cat_label_to_raw = get_sidebar_options(articulos)
         lineas_sel = st.multiselect(
             "Filtrar por línea de producto",
             options=lineas_disponibles,
@@ -1270,12 +1305,6 @@ def main() -> None:
             placeholder="Todas las líneas",
         )
 
-        cats_raw = (
-            sorted(articulos.loc[articulos["rezagado"] == 1, "categoria_rezago"].dropna().unique().tolist())
-            if not articulos.empty
-            else []
-        )
-        cat_label_to_raw = {format_estado_inventario(c): c for c in cats_raw}
         estados_sel_labels = st.multiselect(
             "Estado del inventario",
             options=list(cat_label_to_raw.keys()),
@@ -1301,38 +1330,6 @@ def main() -> None:
         st.caption("Vinilos Vidrio y Aluminio SA de CV")
         st.caption("Corte de datos: 9 de octubre de 2026")
 
-    # Privacidad y filtros
-    ranking_view = apply_privacy(ranking, anonymize)
-    top_view = apply_privacy(top_oportunidades, anonymize)
-    guiones_view = apply_privacy(guiones, anonymize)
-
-    art_filt = articulos.copy()
-    rank_filt = ranking_view.copy()
-    top_filt = top_view.copy()
-    guiones_filt = guiones_view.copy()
-
-    if not guiones_filt.empty and "categoria_rezago" not in guiones_filt.columns and not articulos.empty:
-        cat_map = articulos.drop_duplicates("clave_articulo").set_index("clave_articulo")["categoria_rezago"]
-        guiones_filt["categoria_rezago"] = guiones_filt["clave_articulo"].map(cat_map)
-
-    if lineas_sel:
-        art_filt = art_filt[art_filt["linea"].isin(lineas_sel)]
-        rank_filt = rank_filt[rank_filt["linea"].isin(lineas_sel)]
-        top_filt = top_filt[top_filt["linea"].isin(lineas_sel)]
-        guiones_filt = guiones_filt[guiones_filt["linea"].isin(lineas_sel)]
-    if categorias_sel:
-        art_filt = art_filt[art_filt["categoria_rezago"].isin(categorias_sel)]
-        rank_filt = rank_filt[rank_filt["categoria_rezago"].isin(categorias_sel)]
-        top_filt = top_filt[top_filt["categoria_rezago"].isin(categorias_sel)]
-        if "categoria_rezago" in guiones_filt.columns:
-            guiones_filt = guiones_filt[guiones_filt["categoria_rezago"].isin(categorias_sel)]
-    if not rank_filt.empty:
-        rank_filt = rank_filt[rank_filt["prob_compra_90d"] >= min_prob]
-    if not top_filt.empty:
-        top_filt = top_filt[top_filt["prob_compra_90d"] >= min_prob]
-    if not guiones_filt.empty and "prob_compra_90d" in guiones_filt.columns:
-        guiones_filt = guiones_filt[guiones_filt["prob_compra_90d"] >= min_prob]
-
     # Encabezado editorial principal
     st.markdown(
         """
@@ -1347,20 +1344,59 @@ def main() -> None:
         unsafe_allow_html=True,
     )
 
-    tab1, tab2, tab3, tab4 = st.tabs([
+    tab_options = [
         "A quién vender hoy",
         "Personalizar WhatsApp",
         "Inventario en bodega",
         "Respaldo del sistema",
-    ])
+    ]
+    active_tab = st.segmented_control(
+        "Sección",
+        options=tab_options,
+        default=tab_options[0],
+        selection_mode="single",
+        label_visibility="collapsed",
+        width="stretch",
+        key="active_section_nav",
+    )
+    if not active_tab:
+        active_tab = tab_options[0]
 
-    with tab1:
+    # Renderizado perezoso (lazy): solo procesa y pinta la seccion activa
+    if active_tab == tab_options[0]:
+        rank_filt = apply_privacy(ranking, anonymize)
+        top_filt = apply_privacy(top_oportunidades, anonymize)
+        if lineas_sel:
+            rank_filt = rank_filt[rank_filt["linea"].isin(lineas_sel)]
+            top_filt = top_filt[top_filt["linea"].isin(lineas_sel)]
+        if categorias_sel:
+            rank_filt = rank_filt[rank_filt["categoria_rezago"].isin(categorias_sel)]
+            top_filt = top_filt[top_filt["categoria_rezago"].isin(categorias_sel)]
+        if not rank_filt.empty:
+            rank_filt = rank_filt[rank_filt["prob_compra_90d"] >= min_prob]
+        if not top_filt.empty:
+            top_filt = top_filt[top_filt["prob_compra_90d"] >= min_prob]
         render_tab_vender_hoy(rank_filt, top_filt)
-    with tab2:
+    elif active_tab == tab_options[1]:
+        guiones_filt = apply_privacy(guiones, anonymize)
+        if not guiones_filt.empty and "categoria_rezago" not in guiones_filt.columns and not articulos.empty:
+            guiones_filt = guiones_filt.copy()
+            guiones_filt["categoria_rezago"] = guiones_filt["clave_articulo"].map(get_cat_map(articulos))
+        if lineas_sel:
+            guiones_filt = guiones_filt[guiones_filt["linea"].isin(lineas_sel)]
+        if categorias_sel and "categoria_rezago" in guiones_filt.columns:
+            guiones_filt = guiones_filt[guiones_filt["categoria_rezago"].isin(categorias_sel)]
+        if not guiones_filt.empty and "prob_compra_90d" in guiones_filt.columns:
+            guiones_filt = guiones_filt[guiones_filt["prob_compra_90d"] >= min_prob]
         render_tab_whatsapp(guiones_filt, anonymize=anonymize)
-    with tab3:
+    elif active_tab == tab_options[2]:
+        art_filt = articulos
+        if lineas_sel:
+            art_filt = art_filt[art_filt["linea"].isin(lineas_sel)]
+        if categorias_sel:
+            art_filt = art_filt[art_filt["categoria_rezago"].isin(categorias_sel)]
         render_tab_inventario(art_filt, datasets["validacion_bodega"])
-    with tab4:
+    else:
         render_tab_respaldo(datasets["importances"], datasets["validacion_bodega"])
 
 
