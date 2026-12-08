@@ -472,8 +472,6 @@ def load_datasets() -> dict[str, pd.DataFrame]:
         "articulos": DATA_DIR / "articulos.csv",
         "ranking": DATA_DIR / "ranking_cliente_articulo.csv",
         "top_oportunidades": DATA_DIR / "top_oportunidades_rezago.csv",
-        "guiones": DATA_DIR / "guiones_whatsapp.csv",
-        "importances": DATA_DIR / "rf_feature_importances.csv",
         "validacion_bodega": DATA_DIR / "validacion_bodega_resumen.csv",
     }
     data = {}
@@ -1028,112 +1026,7 @@ def render_tab_vender_hoy(rank_filt: pd.DataFrame, top_filt: pd.DataFrame) -> No
 
 
 # ---------------------------------------------------------------------------
-# Pestana 2: Personalizar mensajes de WhatsApp
-# ---------------------------------------------------------------------------
-def render_tab_whatsapp(guiones_filt: pd.DataFrame, anonymize: bool = False) -> None:
-    render_section_header(
-        "Personalizar mensajes de WhatsApp",
-        "Elige un cliente para revisar, editar y enviar el mensaje sugerido por WhatsApp.",
-    )
-
-    if guiones_filt.empty:
-        st.info("No hay mensajes disponibles para los filtros seleccionados.")
-        return
-
-    opciones = [
-        f"{r['cliente']}  —  {r['linea']} ({float(r['prob_compra_90d']):.0%})"
-        for _, r in guiones_filt.iterrows()
-    ]
-    idx_sel = st.selectbox(
-        "Selecciona un cliente",
-        options=range(len(opciones)),
-        format_func=lambda i: opciones[i],
-    )
-
-    row = guiones_filt.iloc[idx_sel]
-    privacy_tag = "anon" if anonymize else "real"
-    state_key = f"msg_live_{privacy_tag}_{row['cliente_id']}_{row['clave_articulo']}"
-    if state_key not in st.session_state:
-        st.session_state[state_key] = str(row["guion_whatsapp"])
-
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        render_kpi("Cliente", str(row["cliente"]), f"Línea habitual: {row['linea']}", compact=True)
-    with c2:
-        render_kpi(
-            "Disponible en bodega",
-            format_stock(row["existencia_actual"], row["u_med"]),
-            f"Clave: {row['clave_articulo']}",
-        )
-    with c3:
-        render_kpi(
-            "Probabilidad de compra",
-            f"{float(row['prob_compra_90d']):.0%}",
-            "Estimación a 90 días",
-        )
-
-    st.markdown(
-        f"""
-        <div class="info-strip">
-            <strong>Producto a ofrecer:</strong> {html.escape(str(row['articulo']))} (Clave {html.escape(str(row['clave_articulo']))})
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    col_edit, col_send = st.columns([1.45, 1.0], gap="medium")
-    with col_edit:
-        edited_msg = st.text_area(
-            "Edita el texto si lo necesitas",
-            value=st.session_state[state_key],
-            height=165,
-            key=f"ta_{state_key}",
-        )
-        st.session_state[state_key] = edited_msg
-
-    with col_send:
-        st.markdown("**Copiar texto (clic en la esquina superior derecha)**")
-        st.code(edited_msg, language=None)
-        wa_url = f"https://wa.me/?text={urllib.parse.quote(edited_msg)}"
-        st.link_button("Enviar mensaje por WhatsApp", wa_url, width="stretch")
-
-    st.divider()
-    hdr1, hdr2 = st.columns([2.5, 1.0])
-    with hdr1:
-        st.markdown(f"#### Todos los mensajes preparados ({len(guiones_filt):,} clientes)")
-    with hdr2:
-        st.download_button(
-            label="Descargar mensajes (CSV)",
-            data=df_to_csv_bytes(
-                guiones_filt[
-                    ["cliente", "linea", "clave_articulo", "articulo", "existencia_actual", "u_med", "guion_whatsapp"]
-                ]
-            ),
-            file_name="mensajes_whatsapp_vinilos.csv",
-            mime="text/csv",
-            width="stretch",
-        )
-
-    st.dataframe(
-        guiones_filt[
-            ["cliente", "linea", "articulo", "existencia_actual", "guion_whatsapp"]
-        ].rename(
-            columns={
-                "cliente": "Cliente",
-                "linea": "Línea",
-                "articulo": "Producto",
-                "existencia_actual": "En bodega",
-                "guion_whatsapp": "Mensaje sugerido",
-            }
-        ),
-        width="stretch",
-        hide_index=True,
-        height=300,
-    )
-
-
-# ---------------------------------------------------------------------------
-# Pestana 3: Inventario en bodega
+# Pestana 2: Inventario en bodega
 # ---------------------------------------------------------------------------
 def render_tab_inventario(art_filt: pd.DataFrame, validacion_bodega: pd.DataFrame) -> None:
     render_section_header(
@@ -1153,20 +1046,17 @@ def render_tab_inventario(art_filt: pd.DataFrame, validacion_bodega: pd.DataFram
         rez_activos["existencia_actual"].fillna(0)
         * rez_activos["precio_unitario_prom"].fillna(0)
     )
-    valor_total = rez_activos["valor_estimado"].sum()
 
     tot_bodega = int(validacion_bodega["stock_items"].sum()) if not validacion_bodega.empty else 549
     tot_match = int(validacion_bodega["rezagados"].sum()) if not validacion_bodega.empty else 503
     conc_pct = (tot_match / tot_bodega * 100.0) if tot_bodega > 0 else 91.62
 
-    k1, k2, k3, k4 = st.columns(4)
+    k1, k2, k3 = st.columns(3)
     with k1:
         render_kpi("Artículos en bodega", f"{len(activos):,}", "Con existencia física actual")
     with k2:
         render_kpi("Movimiento lento", f"{len(rez_activos):,}", f"{pct_rezago:.1f}% del inventario activo")
     with k3:
-        render_kpi("Valor estimado detenido", f"${valor_total / 1e6:,.2f}M", "MXN en productos con precio histórico")
-    with k4:
         render_kpi("Coincidencia con bodega", f"{conc_pct:.1f}%", f"{tot_match} de {tot_bodega} revisados (auditoría global)")
 
     col_l, col_r = st.columns([1.0, 1.35], gap="medium")
@@ -1300,84 +1190,6 @@ def render_tab_inventario(art_filt: pd.DataFrame, validacion_bodega: pd.DataFram
     st.caption(f"Mostrando {len(inv_view):,} productos de movimiento lento.")
 
 
-# ---------------------------------------------------------------------------
-# Pestana 4: Respaldo del sistema
-# ---------------------------------------------------------------------------
-def render_tab_respaldo(importances: pd.DataFrame, validacion_bodega: pd.DataFrame) -> None:
-    render_section_header(
-        "Confiabilidad y respaldo del sistema",
-        "Cómo se probó esta herramienta con los datos reales de MicroSIP (2021–2026) y contra el conteo físico de bodega.",
-    )
-
-    k1, k2, k3, k4 = st.columns(4)
-    with k1:
-        render_kpi("Acierto en Top 50", "8 de cada 10", "80.0% de recomendaciones confirmadas")
-    with k2:
-        render_kpi("Acierto en Top 100", "7.4 de cada 10", "74.0% de compras verificadas")
-    with k3:
-        render_kpi("Coincidencia bodega", "91.6%", "503 de 549 artículos auditados")
-    with k4:
-        render_kpi("Ventaja sobre azar", "5.6x", "Mayor efectividad que contactar sin filtro")
-
-    st.markdown(
-        """
-        <div class="info-strip">
-            <strong>Cómo elige el sistema a quién recomendar:</strong> revisa el historial de compras de los últimos 5 años en MicroSIP para detectar
-            qué tan reciente y seguido compra cada cliente cierta línea, y lo cruza con los artículos que llevan más tiempo sin moverse en bodega.
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    if not validacion_bodega.empty:
-        st.markdown("#### Comparación contra las 9 familias revisadas en bodega")
-        bod_plot = validacion_bodega.sort_values("concordancia_pct", ascending=True)
-        fig_bod = px.bar(
-            bod_plot,
-            x="concordancia_pct",
-            y="familia_bodega",
-            orientation="h",
-            color="concordancia_pct",
-            color_continuous_scale=[[0.0, "#F59E0B"], [0.6, "#2563EB"], [1.0, "#059669"]],
-            range_x=[0, 105],
-            hover_data={"stock_items": ":,", "rezagados": ":,", "activos": ":,"},
-            labels={"concordancia_pct": "Coincidencia (%)", "familia_bodega": ""},
-        )
-        fig_bod.update_layout(coloraxis_showscale=False)
-        st.plotly_chart(style_plotly(fig_bod, height=420), width="stretch", config=PLOTLY_CONFIG)
-
-    with st.expander("Detalle técnico del modelo predictivo (Random Forest)"):
-        t1, t2, t3 = st.columns(3)
-        with t1:
-            render_kpi("Test ROC-AUC", "0.8818", "IC 95%: [0.8658, 0.8949]")
-        with t2:
-            render_kpi("Test PR-AUC", "0.4982", "Tasa base: 8.84% (lift 5.6x)")
-        with t3:
-            render_kpi("Balanced F1", "0.4716", "46.9% menos falsos positivos vs. LogReg")
-
-        if not importances.empty:
-            st.markdown("#### Variables con mayor peso en la predicción")
-            top_imp = importances.nlargest(12, "importance").sort_values("importance", ascending=True)
-            lbl_col = "label" if "label" in top_imp.columns else "feature"
-            fig_imp = px.bar(
-                top_imp,
-                x="importance",
-                y=lbl_col,
-                orientation="h",
-                color_discrete_sequence=["#1D4ED8"],
-                labels={"importance": "Peso relativo", lbl_col: ""},
-            )
-            st.plotly_chart(style_plotly(fig_imp, height=420), width="stretch", config=PLOTLY_CONFIG)
-
-        curves_path = FIGURES_DIR / "rf_validation_curves.png"
-        if curves_path.exists():
-            st.image(
-                str(curves_path),
-                caption="Validación temporal estricta (Train <= 2026-04-12 | Test <= 2026-07-11 | Prod <= 2026-10-09)",
-                width="stretch",
-            )
-
-
 def main() -> None:
     st.markdown(EDITORIAL_CSS, unsafe_allow_html=True)
     if not require_authentication():
@@ -1387,7 +1199,6 @@ def main() -> None:
     articulos = datasets["articulos"]
     ranking = datasets["ranking"]
     top_oportunidades = datasets["top_oportunidades"]
-    guiones = datasets["guiones"]
 
     # Sidebar amigable y opcional (colapsada por defecto para no abrumar al entrar)
     with st.sidebar:
@@ -1456,9 +1267,7 @@ def main() -> None:
 
     tab_options = [
         "A quién vender hoy",
-        "Personalizar WhatsApp",
         "Inventario en bodega",
-        "Respaldo del sistema",
     ]
     active_tab = st.segmented_control(
         "Sección",
@@ -1487,27 +1296,13 @@ def main() -> None:
         if not top_filt.empty:
             top_filt = top_filt[top_filt["prob_compra_90d"] >= min_prob]
         render_tab_vender_hoy(rank_filt, top_filt)
-    elif active_tab == tab_options[1]:
-        guiones_filt = apply_privacy(guiones, anonymize)
-        if not guiones_filt.empty and "categoria_rezago" not in guiones_filt.columns and not articulos.empty:
-            guiones_filt = guiones_filt.copy()
-            guiones_filt["categoria_rezago"] = guiones_filt["clave_articulo"].map(get_cat_map(articulos))
-        if lineas_sel:
-            guiones_filt = guiones_filt[guiones_filt["linea"].isin(lineas_sel)]
-        if categorias_sel and "categoria_rezago" in guiones_filt.columns:
-            guiones_filt = guiones_filt[guiones_filt["categoria_rezago"].isin(categorias_sel)]
-        if not guiones_filt.empty and "prob_compra_90d" in guiones_filt.columns:
-            guiones_filt = guiones_filt[guiones_filt["prob_compra_90d"] >= min_prob]
-        render_tab_whatsapp(guiones_filt, anonymize=anonymize)
-    elif active_tab == tab_options[2]:
+    else:
         art_filt = articulos
         if lineas_sel:
             art_filt = art_filt[art_filt["linea"].isin(lineas_sel)]
         if categorias_sel:
             art_filt = art_filt[art_filt["categoria_rezago"].isin(categorias_sel)]
         render_tab_inventario(art_filt, datasets["validacion_bodega"])
-    else:
-        render_tab_respaldo(datasets["importances"], datasets["validacion_bodega"])
 
 
 if __name__ == "__main__":
