@@ -465,9 +465,46 @@ textarea, input {
 """
 
 
+def _load_from_bigquery(
+    table_map: dict[str, str],
+) -> dict[str, pd.DataFrame] | None:
+    """Lee tablas anonimizadas desde BigQuery cuando USE_BIGQUERY=1."""
+    try:
+        from google.cloud import bigquery  # type: ignore[import-untyped]
+    except ImportError:
+        return None
+
+    project_id = os.environ.get("GCP_PROJECT_ID", "vinilos-analytics-2026")
+    dataset = os.environ.get("BQ_DATASET", "vinilos_analytics")
+    try:
+        client = bigquery.Client(project=project_id)
+        data: dict[str, pd.DataFrame] = {}
+        for key, table in table_map.items():
+            query = f"SELECT * FROM `{project_id}.{dataset}.{table}`"
+            df = client.query(query).to_dataframe()
+            if "cliente_id" in df.columns and "cliente" not in df.columns:
+                df["cliente"] = df["cliente_id"]
+            data[key] = df
+        return data
+    except Exception:
+        return None
+
+
 @st.cache_data(show_spinner=False)
 def load_datasets() -> dict[str, pd.DataFrame]:
-    """Carga los archivos procesados del sistema."""
+    """Carga los archivos procesados del sistema (BigQuery si USE_BIGQUERY=1, con fallback CSV)."""
+    if os.environ.get("USE_BIGQUERY", "0") == "1":
+        bq_data = _load_from_bigquery(
+            {
+                "articulos": "articulos",
+                "ranking": "ranking_cliente_articulo",
+                "top_oportunidades": "top_oportunidades_rezago",
+                "validacion_bodega": "validacion_bodega_resumen",
+            }
+        )
+        if bq_data is not None:
+            return bq_data
+
     files = {
         "articulos": DATA_DIR / "articulos.csv",
         "ranking": DATA_DIR / "ranking_cliente_articulo.csv",

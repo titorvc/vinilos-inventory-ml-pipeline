@@ -11,6 +11,9 @@ End-to-end **Data Engineering & Machine Learning Pipeline** designed to reconcil
   - **Test ROC-AUC:** `0.8818` (95% bootstrap CI `[0.8658, 0.8949]`)
   - **Test PR-AUC:** `0.4982` (`5.6x` lift over base rate)
   - **Precision@50:** `80.0%` | **Precision@100:** `74.0%`
+- **Google Cloud Platform / BigQuery Data Warehouse (`src/10_load_bigquery.py`, `app.py`):**
+  - Idempotent Python loader (`google-cloud-bigquery`) that strictly strips PII (`cliente`), normalizes `inf`/`SIN_VENTA` to SQL `NULL`, and publishes **8 clustered tables** (`31,846` rows) + **3 analytical SQL views** (`v_rezago_por_linea`, `v_top_oportunidades_anon`, `v_modelo_resumen_deciles`) into `vinilos-analytics-2026.vinilos_analytics` (`us-central1`, BigQuery Sandbox).
+  - Opt-in live BigQuery backend in `app.py` (`USE_BIGQUERY=1`) with automatic fallback to local processed CSVs.
 
 ## Repository Structure
 
@@ -23,7 +26,10 @@ End-to-end **Data Engineering & Machine Learning Pipeline** designed to reconcil
 │   ├── 04_validacion_bodega.py          # Concordance validation against physical warehouse lists
 │   ├── 05_eda_graficas.py               # Publication-grade 300 DPI Exploratory Data Analysis plots
 │   ├── 06_clientes_features.py          # Anonymized B2B RFM & customer-line temporal feature store
-│   └── 07_modelo_random_forest.py       # Out-of-time Random Forest training, calibration & evaluation
+│   ├── 07_modelo_random_forest.py       # Out-of-time Random Forest training, calibration & evaluation
+│   ├── 08_scoring_ranking.py            # Customer-item priority scoring & ranking
+│   ├── 09_llm_scripts.py                # Personalized WhatsApp sales script generator
+│   └── 10_load_bigquery.py              # Anonymized BigQuery warehouse loader & analytical SQL views
 ├── reports/
 │   ├── figures/                         # 300 DPI EDA & ROC/PR/Calibration validation curves
 │   └── 02..07_*_resumen.txt             # Anonymized statistical & model evaluation summaries
